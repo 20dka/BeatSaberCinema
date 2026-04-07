@@ -121,7 +121,7 @@ namespace BeatSaberCinema
 				return;
 			}
 
-			_filterAdded = BetterSongList.FilterMethods.Register(new HasVideoFilter());
+			_filterAdded = HasVideoFilter.TryRegister();
 
 			if (_filterAdded)
 			{

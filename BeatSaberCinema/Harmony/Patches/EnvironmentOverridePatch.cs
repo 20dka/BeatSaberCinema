@@ -12,9 +12,26 @@ namespace BeatSaberCinema.Patches
 	// ReSharper disable once InconsistentNaming
 	internal static class StandardLevelScenesTransitionSetupDataSOInit
 	{
-		private static MethodInfo TargetMethod() => AccessTools.FirstMethod(typeof(StandardLevelScenesTransitionSetupDataSO),
-			m => m.Name == nameof(StandardLevelScenesTransitionSetupDataSO.Init) &&
-			     m.GetParameters().All(p => p.ParameterType != typeof(IBeatmapLevelData)));
+		private static MethodInfo TargetMethod()
+		{
+			// In BS <1.42, there were two Init overloads - one with IBeatmapLevelData and one without.
+			// We targeted the one WITHOUT IBeatmapLevelData. In BS 1.42+ (Unity 6), the non-IBeatmapLevelData
+			// overload was removed. We now find Init by the presence of the overrideEnvironmentSettings param,
+			// which is stable across all versions and is what our Prefix actually needs.
+			var method = AccessTools.FirstMethod(typeof(StandardLevelScenesTransitionSetupDataSO),
+				m => m.Name == nameof(StandardLevelScenesTransitionSetupDataSO.Init) &&
+				     m.GetParameters().Any(p => p.Name == "overrideEnvironmentSettings"));
+
+			if (method == null)
+			{
+				Log.Error("Could not find StandardLevelScenesTransitionSetupDataSO.Init with overrideEnvironmentSettings parameter. " +
+				          "Falling back to first Init method.");
+				method = AccessTools.FirstMethod(typeof(StandardLevelScenesTransitionSetupDataSO),
+					m => m.Name == nameof(StandardLevelScenesTransitionSetupDataSO.Init));
+			}
+
+			return method!;
+		}
 
 		[UsedImplicitly]
 		public static void Prefix(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ref OverrideEnvironmentSettings overrideEnvironmentSettings)
@@ -145,9 +162,22 @@ namespace BeatSaberCinema.Patches
 	// ReSharper disable once InconsistentNaming
 	internal static class MissionLevelScenesTransitionSetupDataSOInit
 	{
-		private static MethodInfo TargetMethod() => AccessTools.FirstMethod(typeof(MissionLevelScenesTransitionSetupDataSO),
-			m => m.Name == nameof(MissionLevelScenesTransitionSetupDataSO.Init) &&
-			     m.GetParameters().All(p => p.ParameterType != typeof(IBeatmapLevelData)));
+		private static MethodInfo TargetMethod()
+		{
+			// Same issue as StandardLevel - filter by presence of beatmapKey param which is stable across versions
+			var method = AccessTools.FirstMethod(typeof(MissionLevelScenesTransitionSetupDataSO),
+				m => m.Name == nameof(MissionLevelScenesTransitionSetupDataSO.Init) &&
+				     m.GetParameters().Any(p => p.Name == "beatmapKey" || p.Name == "beatmapLevel"));
+
+			if (method == null)
+			{
+				Log.Error("Could not find MissionLevelScenesTransitionSetupDataSO.Init. Falling back to first Init method.");
+				method = AccessTools.FirstMethod(typeof(MissionLevelScenesTransitionSetupDataSO),
+					m => m.Name == nameof(MissionLevelScenesTransitionSetupDataSO.Init));
+			}
+
+			return method!;
+		}
 
 		[UsedImplicitly]
 		private static void Prefix(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey)

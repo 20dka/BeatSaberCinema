@@ -23,7 +23,7 @@ namespace BeatSaberCinema
 		public CustomVideoPlayer VideoPlayer = null!;
 		private AudioSource? _activeAudioSource;
 		private AudioTimeSyncController? _timeSyncController;
-		private SettingsManager? _settingsManager;
+		// Volume sync via SettingsManager removed in 1.42 (class renamed/moved in Unity 6 update)
 		private float _lastKnownAudioSourceTime;
 		private float _previewStartTime;
 		private float _previewTimeRemaining;
@@ -417,23 +417,6 @@ namespace BeatSaberCinema
 		private void OnMenuSceneLoadedFresh(ScenesTransitionSetupDataSO? scenesTransition)
 		{
 			OnMenuSceneLoaded();
-			if (_settingsManager == null)
-			{
-				StartCoroutine(OnMenuSceneLoadedFreshCoroutine());
-			}
-			else
-			{
-				VideoPlayer.VolumeScale = _settingsManager.settings.audio.volume;
-	            VideoPlayer.screenController.OnGameSceneLoadedFresh();
-			}
-		}
-
-		private IEnumerator OnMenuSceneLoadedFreshCoroutine()
-		{
-			// ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-			yield return new WaitUntil(() => Plugin.menuContainer != null);
-			_settingsManager = Plugin.menuContainer.Resolve<SettingsManager>();
-			VideoPlayer.VolumeScale = _settingsManager.settings.audio.volume;
 			VideoPlayer.screenController.OnGameSceneLoadedFresh();
 		}
 
@@ -623,9 +606,28 @@ namespace BeatSaberCinema
 			if (BS_Utils.Plugin.LevelData.IsSet)
 			{
 				//Move to the environment scene to be picked up by Chroma
-				var sceneName = BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData.targetEnvironmentInfo.sceneInfo.sceneName;
-				var scene = SceneManager.GetSceneByName(sceneName);
-				SceneManager.MoveGameObjectToScene(gameObject, scene);
+				// sceneInfo was removed from EnvironmentInfoSO in BS 1.42 (Unity 6 upgrade)
+				// Use reflection for backwards compatibility
+				try
+				{
+					var envInfo = BS_Utils.Plugin.LevelData.GameplayCoreSceneSetupData.targetEnvironmentInfo;
+					var sceneInfoProp = envInfo.GetType().GetProperty("sceneInfo") ?? envInfo.GetType().GetField("sceneInfo")?.GetType().GetProperty("sceneInfo");
+					if (sceneInfoProp != null)
+					{
+						var sceneInfo = sceneInfoProp.GetValue(envInfo);
+						var sceneNameProp = sceneInfo?.GetType().GetProperty("sceneName");
+						var sceneName = sceneNameProp?.GetValue(sceneInfo) as string;
+						if (sceneName != null)
+						{
+							var scene = SceneManager.GetSceneByName(sceneName);
+							SceneManager.MoveGameObjectToScene(gameObject, scene);
+						}
+					}
+				}
+				catch (Exception ex)
+				{
+					Log.Debug($"Could not move to environment scene (likely BS 1.42+): {ex.Message}");
+				}
 			}
 
 			Log.Debug("Moving to game scene");

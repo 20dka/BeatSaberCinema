@@ -383,7 +383,17 @@ namespace BeatSaberCinema
 		{
 			if (!level.hasPrecalculatedData)
 			{
-				return Collections.GetCustomLevelPath(level.levelID);
+				// BS 1.42: CustomBeatmapLevel removed. SongCore.Loader.CustomLevels is keyed by path.
+				// Reverse-lookup to find the folder path for this level.
+				try
+				{
+					var pathProp = level.GetType().GetProperty("customLevelPath");
+					if (pathProp != null)
+						return pathProp.GetValue(level) as string ?? string.Empty;
+				}
+				catch { /* property not available in this BS version */ }
+				return SongCore.Loader.CustomLevels
+					.FirstOrDefault(kv => kv.Value.levelID == level.levelID).Key ?? string.Empty;
 			}
 
 			var songName = level.songName.Trim();
